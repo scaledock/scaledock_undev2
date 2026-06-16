@@ -1,0 +1,14 @@
+{
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "has": [{ "type": "host", "value": "app.scaledock.in" }],
+      "destination": "/(dashboard)/$1"
+    },
+    {
+      "source": "/(.*)",
+      "has": [{ "type": "host", "value": "scaledock.in" }],
+      "destination": "/(marketing)/$1"
+    }
+  ]
+}

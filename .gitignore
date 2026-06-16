@@ -1,0 +1,7 @@
+.env*
+node_modules/
+.next/
+dist/
+build/
+.pnpm-store/
+.DS_Store
