@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getAuth } from '@clerk/nextjs/server';
+import { auth } from '@clerk/nextjs/server';
 import { db } from '../../../../server/db';
 import { agencies, users } from '../../../../server/db/schema';
 import { eq } from 'drizzle-orm';
@@ -13,7 +13,7 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const { userId } = getAuth(req);
+    const { userId } = await auth();
     if (!userId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
@@ -55,32 +55,27 @@ export async function POST(req: NextRequest) {
         .where(eq(agencies.id, agency.id));
     }
 
-    // In a real scenario, you'd map your planId to a Razorpay plan ID in your env or database.
-    // For this demonstration, we'll assume there is an environment variable mapping them, 
-    // or we just return a success payload if we're stubbing the actual creation.
-    // Since we don't have real plan IDs yet, we will mock the subscription creation unless real keys are present.
-
-    // Note: To create a subscription in Razorpay, you need a Plan ID created in the Razorpay dashboard.
-    // We will assume RAZORPAY_PLAN_ID_[PLAN_NAME] is available in env.
     const razorpayPlanId = process.env[`RAZORPAY_PLAN_ID_${planId.toUpperCase()}`];
     
     if (!razorpayPlanId) {
        return NextResponse.json({ error: `Razorpay plan ID for ${planId} not configured` }, { status: 500 });
     }
 
-    const subscription: any = await razorpay.subscriptions.create({
+    // @ts-expect-error - Razorpay SDK types may be incomplete for subscription create
+    const subscription = await razorpay.subscriptions.create({
       plan_id: razorpayPlanId,
       customer_id: customerId,
-      total_count: 1200, // E.g., 100 years
-    } as any);
+      total_count: 1200,
+    });
 
     return NextResponse.json({
       subscriptionId: subscription.id,
       keyId: env.RAZORPAY_KEY_ID,
     });
 
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Create subscription error:', error);
-    return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });
+    const msg = error instanceof Error ? error.message : 'Internal Server Error';
+    return NextResponse.json({ error: msg }, { status: 500 });
   }
 }

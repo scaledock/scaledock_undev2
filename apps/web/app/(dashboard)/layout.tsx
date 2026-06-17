@@ -38,6 +38,7 @@ import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { GlobalSearch } from "@/components/GlobalSearch";
 import { TrialBanner } from "@/components/TrialBanner";
+import { TwoFactorBanner } from "@/components/auth/TwoFactorBanner";
 import { DashboardFooter } from "@/components/dashboard/DashboardFooter";
 
 function Sidebar() {
@@ -324,6 +325,7 @@ export default function DashboardLayout({
         </div>
 
         <main className="flex-1 flex flex-col min-w-0 overflow-hidden w-full">
+          <TwoFactorBanner />
           <TrialBanner />
           
           <header className="h-[56px] bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-100 dark:border-slate-800 flex items-center justify-between px-4 sm:px-6 z-10 shrink-0 shadow-sm shadow-slate-100/50 dark:shadow-black/20">

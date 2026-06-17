@@ -122,6 +122,7 @@ export const onboardingRouter = router({
           name: userName,
           email: userEmail,
           role: "owner",
+          must_enable_2fa_by: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000),
         });
 
         // 3. Process Services
@@ -201,10 +202,20 @@ export const onboardingRouter = router({
   checkUserStatus: clerkAuthProcedure
     .query(async ({ ctx }) => {
       const [user] = await db.select().from(users).where(eq(users.clerk_id, ctx.userId)).limit(1);
+      
+      const { clerkClient } = await import('@clerk/nextjs/server');
+      const clerk = await clerkClient();
+      const clerkUser = await clerk.users.getUser(ctx.userId);
+
       if (!user) {
-        return { onboarded: false, role: null };
+        return { onboarded: false, role: null, twoFactorEnabled: clerkUser.twoFactorEnabled, mustEnable2faBy: null };
       }
-      return { onboarded: true, role: user.role };
+      return { 
+        onboarded: true, 
+        role: user.role,
+        twoFactorEnabled: clerkUser.twoFactorEnabled,
+        mustEnable2faBy: user.must_enable_2fa_by,
+      };
     }),
 
   checkInvitation: clerkAuthProcedure
@@ -316,6 +327,7 @@ export const onboardingRouter = router({
             name: clerkUser.firstName ? `${clerkUser.firstName} ${clerkUser.lastName || ''}`.trim() : "Team Member",
             email: invite.email,
             role: invite.role,
+            must_enable_2fa_by: (invite.role === 'owner' || invite.role === 'admin') ? new Date(Date.now() + 14 * 24 * 60 * 60 * 1000) : null,
             // If we had department/job title we'd map them here too
             department_id: invite.department_id,
             employment_type: invite.employment_type,

@@ -187,6 +187,14 @@ export const teamRouter = router({
             });
           }
           updateData.role = input.role;
+          if (
+            (input.role === 'owner' || input.role === 'admin') &&
+            targetUser &&
+            targetUser.role !== 'owner' &&
+            targetUser.role !== 'admin'
+          ) {
+            updateData.must_enable_2fa_by = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
+          }
         }
         if (input.department_id !== undefined) updateData.department_id = input.department_id;
         if (input.employment_type !== undefined) updateData.employment_type = input.employment_type;

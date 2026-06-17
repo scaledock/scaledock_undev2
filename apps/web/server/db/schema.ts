@@ -66,6 +66,7 @@ export const users = pgTable("users", {
   name: text("name").notNull(),
   email: text("email").notNull(),
   role: roleEnum("role").default("team_member").notNull(),
+  must_enable_2fa_by: timestamp("must_enable_2fa_by"),
   // New Team Member fields
   personal_email: text("personal_email"),
   personal_phone: text("personal_phone"),

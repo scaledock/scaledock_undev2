@@ -16,18 +16,24 @@ const isDashboardRoute = createRouteMatcher([
   "/onboarding(.*)"
 ]);
 
+const APP_HOSTS = ["app.scaledock.in"];
+const MARKETING_HOSTS = ["scaledock.in", "www.scaledock.in"];
+
 export default clerkMiddleware(async (auth, req: NextRequest) => {
   const url = req.nextUrl;
   const hostname = req.headers.get("host") ?? "";
+  const baseHostname = hostname.split(":")[0];
 
-  const isAppDomain =
-    hostname === "app.scaledock.in" ||
-    hostname.startsWith("app.scaledock.in");
+  const isAppHost = APP_HOSTS.includes(baseHostname);
+  const isMarketingHost = MARKETING_HOSTS.includes(baseHostname);
+  const isPreviewHost = baseHostname.endsWith(".vercel.app");
+  const isLocalHost = baseHostname === "localhost" || baseHostname === "127.0.0.1";
 
-  const isMarketingDomain =
-    hostname === "scaledock.in" ||
-    hostname === "www.scaledock.in" ||
-    hostname.includes("localhost"); // Allow testing locally
+  if (!isAppHost && !isMarketingHost && !isPreviewHost && !isLocalHost) {
+    return new NextResponse("Invalid Host", { status: 403 });
+  }
+
+  const isAppDomain = isAppHost || isPreviewHost || isLocalHost;
 
   // If on app domain and not authenticated, redirect to sign-in
   if (isAppDomain && isDashboardRoute(req)) {
@@ -39,9 +45,6 @@ export default clerkMiddleware(async (auth, req: NextRequest) => {
     }
   }
 
-  // Add protection for localhost testing on dashboard paths if needed
-  // Note: we'll let existing app logic handle its own layout redirects if we don't have the domain
-  
   return NextResponse.next();
 });
 

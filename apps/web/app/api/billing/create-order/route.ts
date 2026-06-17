@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getAuth } from '@clerk/nextjs/server';
+import { auth } from '@clerk/nextjs/server';
 import Razorpay from 'razorpay';
 import { db } from '@/server/db';
 import { agencies } from '@/server/db/schema';
@@ -7,7 +7,7 @@ import { eq } from 'drizzle-orm';
 
 export async function POST(req: Request) {
   try {
-    const { userId } = getAuth(req as any);
+    const { userId } = await auth();
     if (!userId) return new NextResponse('Unauthorized', { status: 401 });
 
     const body = await req.json();
@@ -38,8 +38,9 @@ export async function POST(req: Request) {
     const order = await razorpay.orders.create(options);
     
     return NextResponse.json({ orderId: order.id, amount: options.amount, currency: options.currency });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Error creating Razorpay order:', error);
-    return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });
+    const msg = error instanceof Error ? error.message : 'Internal Server Error';
+    return NextResponse.json({ error: msg }, { status: 500 });
   }
 }

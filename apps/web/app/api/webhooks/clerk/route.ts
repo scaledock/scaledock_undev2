@@ -109,31 +109,7 @@ export async function POST(req: Request) {
     }
   }
 
-  if (eventType === 'organization.created') {
-    const { id, name, created_by } = evt.data;
-    
-    // We already create agencies in onboarding, so if this fires from Clerk B2B we could sync it,
-    // but typically we let onboarding handle it.
-  }
 
-  if (eventType === 'organizationMembership.created') {
-    const { organization, public_user_data, role } = evt.data;
-    const orgId = organization.id;
-    const userId = public_user_data.user_id;
-
-    if (userId && orgId) {
-      // We no longer sync roles from Clerk Organizations
-    }
-  }
-
-  if (eventType === 'organizationMembership.deleted') {
-    const { public_user_data } = evt.data;
-    const userId = public_user_data.user_id;
-    
-    if (userId) {
-      // We no longer sync roles from Clerk Organizations
-    }
-  }
 
   return new Response('', { status: 200 });
 }
