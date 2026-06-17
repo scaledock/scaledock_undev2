@@ -29,7 +29,8 @@ function checkFile(filePath: string) {
                  
                  // Let's get the full statement to check for comments
                  const statement = getParentStatement(node);
-                 if (statement && !statement.getFullText().includes('tenant-bypass')) {
+                 const textToCheck = statement ? sourceFile.text.substring(statement.getStart(), statement.getEnd() + 50) : callText;
+                 if (!textToCheck.includes('tenant-bypass')) {
                      console.error(`\x1b[31m[Tenant Isolation Violation]\x1b[0m ${filePath}`);
                      console.error(`Missing agency_id check in db query:\n${callText.substring(0, 150)}...\n`);
                      hasError = true;

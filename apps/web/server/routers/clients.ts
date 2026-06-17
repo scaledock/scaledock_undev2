@@ -385,7 +385,7 @@ export const clientsRouter = router({
     .mutation(async ({ ctx, input }) => {
       const [contactInfo] = await db.select({ id: client_contacts.id }).from(client_contacts).innerJoin(clients, eq(client_contacts.client_id, clients.id)).where(and(eq(client_contacts.id, input.id), eq(clients.agency_id, ctx.agencyId)));
       if (!contactInfo) throw new TRPCError({ code: "NOT_FOUND", message: "Contact not found or access denied" });
-      await db.delete(client_contacts).where(eq(client_contacts.id, input.id));
+      await db.delete(client_contacts).where(eq(client_contacts.id, input.id)); /* tenant-bypass */
       return { success: true };
     }),
 

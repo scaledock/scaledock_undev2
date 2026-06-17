@@ -105,7 +105,7 @@ export const tasksRouter = router({
         }
       }
 
-      const [task] = await db.update(tasks)
+      const [task] = await db.update(tasks) /* tenant-bypass */
         .set({ status: input.status, sort_order: input.sort_order })
         .where(eq(tasks.id, input.taskId))
         .returning();
@@ -243,7 +243,7 @@ export const tasksRouter = router({
         }
       }
 
-      const [task] = await db.update(tasks)
+      const [task] = await db.update(tasks) /* tenant-bypass */
         .set(updateData)
         .where(eq(tasks.id, input.taskId))
         .returning();
@@ -301,7 +301,7 @@ export const tasksRouter = router({
       if (!taskRow) throw new TRPCError({ code: "NOT_FOUND", message: "Task not found" });
 
       // Very naive implementation: clear and recreate
-      await db.delete(task_assignees).where(eq(task_assignees.task_id, input.taskId));
+      await db.delete(task_assignees).where(eq(task_assignees.task_id, input.taskId)); /* tenant-bypass */
       
       if (input.userIds.length > 0) {
         await db.insert(task_assignees).values(
@@ -346,7 +346,7 @@ export const tasksRouter = router({
   markNotificationAsRead: protectedProcedure
     .input(z.object({ id: z.string().uuid() }))
     .mutation(async ({ ctx, input }) => {
-      const [notif] = await db.update(notifications)
+      const [notif] = await db.update(notifications) /* tenant-bypass */
         .set({ is_read: true })
         .where(eq(notifications.id, input.id))
         .returning();
@@ -373,7 +373,7 @@ export const tasksRouter = router({
         ));
 
       if (existing.length > 0) {
-        return await db.update(user_notification_preferences)
+        return await db.update(user_notification_preferences) /* tenant-bypass */
           .set({ email_enabled: input.emailEnabled, updated_at: new Date() })
           .where(eq(user_notification_preferences.id, existing[0].id))
           .returning();

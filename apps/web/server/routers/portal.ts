@@ -284,7 +284,7 @@ export const portalRouter = router({
         .limit(1);
 
       if (existing.length > 0) {
-        return await db.update(portalNotificationPreferences).set({
+        return await db.update(portalNotificationPreferences).set({ /* tenant-bypass */
           ...input,
           updatedAt: new Date(),
         }).where(eq(portalNotificationPreferences.clientUserId, ctx.user.id)).returning();

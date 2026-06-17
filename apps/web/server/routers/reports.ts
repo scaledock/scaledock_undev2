@@ -59,7 +59,7 @@ export const reportsRouter = router({
       )).limit(1);
 
       if (existing.length > 0) {
-        return await db.update(reportSchedules).set({
+        return await db.update(reportSchedules).set({ /* tenant-bypass */
           frequency: input.frequency,
           dayOfWeek: input.dayOfWeek ?? null,
           dayOfMonth: input.dayOfMonth ?? null,

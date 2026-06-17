@@ -402,7 +402,7 @@ export const teamRouter = router({
       // First check if it's an invite
       const inviteRecords = await db.select().from(team_invitations).where(and(eq(team_invitations.id, input.id), eq(team_invitations.agency_id, ctx.agencyId)));
       if (inviteRecords.length > 0) {
-        await db.delete(team_invitations).where(eq(team_invitations.id, input.id));
+        await db.delete(team_invitations).where(and(eq(team_invitations.id, input.id), eq(team_invitations.agency_id, ctx.agencyId)));
         return { success: true };
       }
 
@@ -420,7 +420,7 @@ export const teamRouter = router({
       }
 
       try {
-        await db.delete(users).where(eq(users.id, input.id));
+        await db.delete(users).where(and(eq(users.id, input.id), eq(users.agency_id, ctx.agencyId)));
         
         // Try to delete from clerk as well
         if (targetUser.clerk_id) {

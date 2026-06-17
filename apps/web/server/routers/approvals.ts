@@ -407,7 +407,7 @@ export const approvalsRouter = router({
 
       await db.update(approvals)
         .set({ status: input.status, updated_at: new Date() })
-        .where(eq(approvals.id, input.approvalId));
+        .where(and(eq(approvals.id, input.approvalId), eq(approvals.agency_id, ctx.user.agency_id!)));
 
       if (input.commentText) {
         await db.insert(approval_comments).values({
@@ -539,7 +539,7 @@ export const approvalsRouter = router({
       // Update approval current version
       await db.update(approvals)
         .set({ current_version: newVersionNumber, updated_at: new Date(), status: "Internal Review" })
-        .where(eq(approvals.id, input.approvalId));
+        .where(and(eq(approvals.id, input.approvalId), eq(approvals.agency_id, ctx.user.agency_id!)));
 
       // Activity log
       await db.insert(approval_activity_log).values({
@@ -631,7 +631,7 @@ export const approvalsRouter = router({
       // Mark the original approval as recurring
       await db.update(approvals)
         .set({ is_recurring: true })
-        .where(eq(approvals.id, input.approvalId));
+        .where(and(eq(approvals.id, input.approvalId), eq(approvals.agency_id, ctx.user.agency_id!)));
 
       return newRecurring;
     }),
