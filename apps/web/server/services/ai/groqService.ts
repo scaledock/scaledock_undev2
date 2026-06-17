@@ -1,7 +1,7 @@
 import Groq from 'groq-sdk';
 import { AgencySnapshot } from './dataCollector';
 import { env } from '@/lib/env';
-
+import { sanitizeForAI } from '@/lib/sanitize-for-ai';
 export interface SummaryInsight {
   title: string;
   body: string;
@@ -72,7 +72,7 @@ Respond with valid JSON only: { "title": "string", "body": "string" }`,
       },
       {
         role: 'user',
-        content: `Agency Snapshot:\n${JSON.stringify(snapshot, null, 2)}`,
+        content: `Agency Snapshot:\n${JSON.stringify(sanitizeForAI(snapshot), null, 2)}`,
       },
     ],
   });
@@ -101,7 +101,7 @@ Respond with valid JSON only: { "anomalies": [{ "title": "string", "body": "stri
       },
       {
         role: 'user',
-        content: `Agency Snapshot:\n${JSON.stringify(snapshot, null, 2)}`,
+        content: `Agency Snapshot:\n${JSON.stringify(sanitizeForAI(snapshot), null, 2)}`,
       },
     ],
   });
@@ -131,7 +131,7 @@ Respond with valid JSON only: { "recommendations": [{ "title": "string", "body":
       },
       {
         role: 'user',
-        content: `Agency Snapshot:\n${JSON.stringify(snapshot, null, 2)}`,
+        content: `Agency Snapshot:\n${JSON.stringify(sanitizeForAI(snapshot), null, 2)}`,
       },
     ],
   });

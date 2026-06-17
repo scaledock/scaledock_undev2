@@ -14,6 +14,8 @@ const envSchema = z.object({
   RAZORPAY_WEBHOOK_SECRET: z.string().optional(),
   AI_ENABLED: z.string().default('false'),
   GROQ_API_KEY: z.string().optional(),
+  NEXT_PUBLIC_SENTRY_DSN_CLIENT: z.string().url().optional(),
+  SENTRY_DSN_SERVER: z.string().url().optional(),
 });
 
 let parsedEnvData: any = {};
