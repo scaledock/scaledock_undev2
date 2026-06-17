@@ -5,7 +5,7 @@ import { agencies, users } from '../../../../server/db/schema';
 import { eq } from 'drizzle-orm';
 import { BILLING_ENABLED, PLANS, PlanType } from '../../../../lib/planLimits';
 import { env } from '../../../../lib/env';
-import Razorpay from 'razorpay';
+import { razorpay, razorpayKeyId } from '../../../../lib/razorpay';
 
 export async function POST(req: NextRequest) {
   if (!BILLING_ENABLED) {
@@ -35,11 +35,6 @@ export async function POST(req: NextRequest) {
     if (!agency) {
       return NextResponse.json({ error: 'Agency not found' }, { status: 404 });
     }
-
-    const razorpay = new Razorpay({
-      key_id: env.RAZORPAY_KEY_ID || '',
-      key_secret: env.RAZORPAY_KEY_SECRET || '',
-    });
 
     let customerId = agency.razorpay_customer_id;
 
@@ -71,7 +66,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       subscriptionId: subscription.id,
-      keyId: env.RAZORPAY_KEY_ID,
+      keyId: razorpayKeyId,
     });
 
   } catch (error: unknown) {

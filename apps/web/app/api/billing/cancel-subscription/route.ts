@@ -5,7 +5,7 @@ import { agencies, users } from '../../../../server/db/schema';
 import { eq } from 'drizzle-orm';
 import { BILLING_ENABLED } from '../../../../lib/planLimits';
 import { env } from '../../../../lib/env';
-import Razorpay from 'razorpay';
+import { razorpay } from '../../../../lib/razorpay';
 
 export async function POST(req: NextRequest) {
   if (!BILLING_ENABLED) {
@@ -28,11 +28,6 @@ export async function POST(req: NextRequest) {
     if (!agency || !agency.subscription_id) {
       return NextResponse.json({ error: 'No active subscription found' }, { status: 404 });
     }
-
-    const razorpay = new Razorpay({
-      key_id: env.RAZORPAY_KEY_ID || '',
-      key_secret: env.RAZORPAY_KEY_SECRET || '',
-    });
 
     await razorpay.subscriptions.cancel(agency.subscription_id);
 

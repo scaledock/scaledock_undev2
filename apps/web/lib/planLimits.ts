@@ -70,3 +70,21 @@ export function canAddResource(
 
   return currentCount < limit;
 }
+
+/**
+ * Validates if the agency can perform write operations based on their billing status
+ */
+export function canWrite(dunningStatus: string | null | undefined): boolean {
+  if (!BILLING_ENABLED) {
+    return true;
+  }
+
+  // If subscription is halted or cancelled due to non-payment, prevent writes
+  if (dunningStatus === 'halted' || dunningStatus === 'cancelled') {
+    return false;
+  }
+
+  // warning_1, warning_2, and none are allowed to write
+  return true;
+}
+

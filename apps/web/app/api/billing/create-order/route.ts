@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
-import Razorpay from 'razorpay';
+import { razorpay, razorpayKeyId } from '@/lib/razorpay';
 import { db } from '@/server/db';
 import { agencies } from '@/server/db/schema';
 import { eq } from 'drizzle-orm';
@@ -13,17 +13,12 @@ export async function POST(req: Request) {
     const body = await req.json();
     const { plan, amount } = body;
 
-    if (!process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET) {
+    if (!razorpayKeyId) {
       return NextResponse.json(
         { error: 'Billing not configured. Razorpay keys missing.' },
         { status: 500 }
       );
     }
-
-    const razorpay = new Razorpay({
-      key_id: process.env.RAZORPAY_KEY_ID,
-      key_secret: process.env.RAZORPAY_KEY_SECRET,
-    });
 
     const options = {
       amount: amount * 100, // Amount in paise

@@ -24,6 +24,8 @@ export const agencies = pgTable("agencies", {
   ai_data_consent: boolean("ai_data_consent").default(false),
   created_at: timestamp("created_at").defaultNow(),
   updated_at: timestamp("updated_at").defaultNow(),
+  dunning_status: text("dunning_status").default("none"),
+  dunning_updated_at: timestamp("dunning_updated_at"),
 });
 
 export const coupons = pgTable("coupons", {
@@ -624,6 +626,9 @@ export const invoices = pgTable("invoices", {
   razorpay_payment_id: text("razorpay_payment_id"),
   razorpay_invoice_id: text("razorpay_invoice_id"),
   created_at: timestamp("created_at").defaultNow(),
+  subscription_id: text("subscription_id"),
+  billing_reason: text("billing_reason"),
+  hosted_invoice_url: text("hosted_invoice_url"),
 });
 
 export const ai_insights = pgTable("ai_insights", {
@@ -648,7 +653,14 @@ export const ai_digests = pgTable("ai_digests", {
   email_opened: boolean("email_opened").default(false),
 });
 
-
+export const webhook_events = pgTable("webhook_events", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  event_id: text("event_id").notNull().unique(),
+  event_type: text("event_type").notNull(),
+  processed_at: timestamp("processed_at").defaultNow(),
+  status: text("status").default("processed").notNull(),
+  error_message: text("error_message"),
+});
 
 export const audit_logs = pgTable("audit_logs", {
   id: uuid("id").primaryKey().defaultRandom(),
