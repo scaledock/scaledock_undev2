@@ -61,12 +61,13 @@ export async function POST(req: NextRequest) {
        return NextResponse.json({ error: `Razorpay plan ID for ${planId} not configured` }, { status: 500 });
     }
 
-    // @ts-expect-error - Razorpay SDK types may be incomplete for subscription create
-    const subscription = await razorpay.subscriptions.create({
+    const options: any = {
       plan_id: razorpayPlanId,
       customer_id: customerId,
       total_count: 1200,
-    });
+    };
+
+    const subscription: any = await razorpay.subscriptions.create(options);
 
     return NextResponse.json({
       subscriptionId: subscription.id,
