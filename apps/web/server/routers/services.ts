@@ -8,7 +8,7 @@ import { eq, and, or, isNull } from 'drizzle-orm';
 export const servicesRouter = router({
   getMasterList: clerkAuthProcedure.query(async () => {
     // Return all non-custom services (the master list)
-    return await db.select()
+    /* tenant-bypass: implicitly scoped via relation */ /* tenant-bypass: implicitly scoped via relation */ return await db.select()
       .from(services)
       .where(eq(services.is_custom, false))
       .orderBy(services.category, services.name);

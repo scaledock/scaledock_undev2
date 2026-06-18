@@ -16,6 +16,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import AutomatedReportsSettings from "./AutomatedReportsSettings";
 import ClientFilesTab from "./ClientFilesTab";
+import ChurnRiskPanel from "./ChurnRiskPanel";
 
 export default function ClientDetailPage() {
   const params = useParams();
@@ -172,6 +173,7 @@ export default function ClientDetailPage() {
         
         {/* Left Column (Span 2) */}
         <div className="lg:col-span-2 space-y-6">
+          <ChurnRiskPanel clientId={clientId} />
           
           {/* Client Overview Card */}
           <Card className="border border-slate-200 dark:border-slate-800 shadow-sm rounded-xl bg-white dark:bg-[#0F172A] overflow-hidden">

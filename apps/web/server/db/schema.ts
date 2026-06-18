@@ -1,9 +1,18 @@
-import { pgTable, uuid, text, timestamp, integer, boolean, json, jsonb, date, pgEnum } from "drizzle-orm/pg-core";
+import { pgTable, uuid, text, timestamp, integer, boolean, json, jsonb, date, pgEnum, foreignKey, numeric } from "drizzle-orm/pg-core";
 
 export const roleEnum = pgEnum("role", ["owner", "admin", "project_manager", "team_member", "client"]);
 
 export const agencies = pgTable("agencies", {
-  id: uuid("id").primaryKey().defaultRandom(),
+                    last_dunning_at: timestamp("last_dunning_at"),
+dunning_attempts: integer("dunning_attempts").default(0),
+current_period_end: timestamp("current_period_end"),
+billing_idempotency_key: text("billing_idempotency_key"),
+razorpay_subscription_id: text("razorpay_subscription_id"),
+place_of_business: text("place_of_business"),
+billing_address: jsonb("billing_address"),
+pan: text("pan"),
+gstin: text("gstin"),
+id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull(),
   logo_url: text("logo_url"),
   primary_color: text("primary_color"),
@@ -122,7 +131,12 @@ export const team_invitations = pgTable("team_invitations", {
 });
 
 export const clients = pgTable("clients", {
-  id: uuid("id").primaryKey().defaultRandom(),
+            risk_calculated_at: timestamp("risk_calculated_at"),
+last_engagement_at: timestamp("last_engagement_at"),
+churn_risk_factors: jsonb("churn_risk_factors").default("[]"),
+churn_risk_level: text("churn_risk_level"),
+churn_risk_score: numeric("churn_risk_score", { precision: 3, scale: 2 }).default("0"),
+id: uuid("id").primaryKey().defaultRandom(),
   agency_id: uuid("agency_id").references(() => agencies.id).notNull(),
   name: text("name").notNull(),
   type: text("type").notNull(), // e.g. Ecommerce, SaaS, Local
@@ -140,6 +154,11 @@ export const clients = pgTable("clients", {
   notes: text("notes"),
   is_deleted: boolean("is_deleted").default(false).notNull(),
   deleted_at: timestamp("deleted_at"),
+  churnRiskScore: numeric("churnRiskScore", { precision: 3, scale: 2 }).default('0'),
+  churnRiskLevel: text("churnRiskLevel"), // low, medium, high, critical
+  churnRiskFactors: json("churnRiskFactors").$type<string[]>().default([]),
+  lastEngagementAt: timestamp("last_engagement_at"),
+  riskCalculatedAt: timestamp("risk_calculated_at"),
   created_at: timestamp("created_at").defaultNow(),
   updated_at: timestamp("updated_at").defaultNow(),
 });
@@ -203,19 +222,24 @@ export const projects = pgTable("projects", {
   updated_at: timestamp("updated_at").defaultNow(),
 });
 
+import { AnyPgColumn } from "drizzle-orm/pg-core";
+
 export const tasks = pgTable("tasks", {
   id: uuid("id").primaryKey().defaultRandom(),
   project_id: uuid("project_id").references(() => projects.id).notNull(),
-  assignee_id: uuid("assignee_id").references(() => users.id), // Legacy, keeping for backwards compatibility until fully migrated
+  assignee_id: uuid("assignee_id").references(() => users.id),
   title: text("title").notNull(),
   description: text("description"),
-  status: text("status").default("To Do").notNull(), // To Do, In Progress, Review, Done
-  priority: text("priority").default("Medium").notNull(), // High, Medium, Low
+  status: text("status").default("To Do").notNull(),
+  priority: text("priority").default("Medium").notNull(),
   sort_order: integer("sort_order").default(0).notNull(),
   checklist: json("checklist").$type<{ id: string, title: string, completed: boolean }[]>().default([]),
   due_date: timestamp("due_date"),
-  recurrence: text("recurrence").default("none").notNull(), // none, daily, weekly, monthly
+  recurrence: text("recurrence").default("none").notNull(),
   qstash_schedule_id: text("qstash_schedule_id"),
+  recurrence_rule: text("recurrence_rule"),
+  recurrence_end_date: timestamp("recurrence_end_date"),
+  parent_task_id: uuid("parent_task_id"),
   is_deleted: boolean("is_deleted").default(false).notNull(),
   deleted_at: timestamp("deleted_at"),
   created_at: timestamp("created_at").defaultNow(),
@@ -227,6 +251,27 @@ export const task_assignees = pgTable("task_assignees", {
   task_id: uuid("task_id").references(() => tasks.id, { onDelete: 'cascade' }).notNull(),
   user_id: uuid("user_id").references(() => users.id, { onDelete: 'cascade' }).notNull(),
   created_at: timestamp("created_at").defaultNow(),
+});
+
+
+export const churn_signals = pgTable("churn_signals", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  agency_id: uuid("agency_id").references(() => agencies.id, { onDelete: 'cascade' }).notNull(),
+  client_id: uuid("client_id").references(() => clients.id, { onDelete: 'cascade' }).notNull(),
+  signal_type: text("signal_type").notNull(), // e.g. low_engagement, profitability_negative
+  severity: text("severity").notNull(), // low, medium, high
+  detail: json("detail"),
+  detected_at: timestamp("detected_at").defaultNow(),
+  resolved: boolean("resolved").default(false),
+  resolved_at: timestamp("resolved_at"),
+});
+
+export const churn_score_history = pgTable("churn_score_history", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  client_id: uuid("client_id").references(() => clients.id, { onDelete: 'cascade' }).notNull(),
+  score: numeric("score", { precision: 3, scale: 2 }).notNull(),
+  level: text("level").notNull(), // low, medium, high, critical
+  snapshot_at: timestamp("snapshot_at").defaultNow(),
 });
 
 export const task_comments = pgTable("task_comments", {
@@ -314,7 +359,8 @@ export const approval_versions = pgTable("approval_versions", {
 });
 
 export const approval_files = pgTable("approval_files", {
-  id: uuid("id").primaryKey().defaultRandom(),
+    deleted_at: timestamp("deleted_at"),
+id: uuid("id").primaryKey().defaultRandom(),
   approval_id: uuid("approval_id").references(() => approvals.id, { onDelete: 'cascade' }).notNull(),
   version_id: uuid("version_id").references(() => approval_versions.id, { onDelete: 'cascade' }).notNull(),
   agency_id: uuid("agency_id").references(() => agencies.id, { onDelete: 'cascade' }).notNull(),
@@ -428,7 +474,8 @@ export const leads = pgTable("leads", {
 });
 
 export const client_folders = pgTable("client_folders", {
-  id: uuid("id").primaryKey().defaultRandom(),
+    deleted_at: timestamp("deleted_at"),
+id: uuid("id").primaryKey().defaultRandom(),
   agency_id: uuid("agency_id").references(() => agencies.id).notNull(),
   client_id: uuid("client_id").references(() => clients.id).notNull(),
   name: text("name").notNull(),
@@ -436,7 +483,8 @@ export const client_folders = pgTable("client_folders", {
 });
 
 export const client_files = pgTable("client_files", {
-  id: uuid("id").primaryKey().defaultRandom(),
+    deleted_at: timestamp("deleted_at"),
+id: uuid("id").primaryKey().defaultRandom(),
   folder_id: uuid("folder_id").references(() => client_folders.id).notNull(),
   agency_id: uuid("agency_id").references(() => agencies.id).notNull(),
   client_id: uuid("client_id").references(() => clients.id).notNull(),
@@ -448,7 +496,8 @@ export const client_files = pgTable("client_files", {
 });
 
 export const client_discussions = pgTable("client_discussions", {
-  id: uuid("id").primaryKey().defaultRandom(),
+    deleted_at: timestamp("deleted_at"),
+id: uuid("id").primaryKey().defaultRandom(),
   agency_id: uuid("agency_id").references(() => agencies.id).notNull(),
   client_id: uuid("client_id").references(() => clients.id).notNull(),
   title: text("title").notNull(),
@@ -617,7 +666,26 @@ export const portalNotificationPreferences = pgTable('portal_notification_prefer
 });
 
 export const invoices = pgTable("invoices", {
-  id: uuid("id").primaryKey().defaultRandom(),
+                                        deleted_at: timestamp("deleted_at"),
+refund_amount: numeric("refund_amount", { precision: 12, scale: 2 }),
+last_dunning_at: timestamp("last_dunning_at"),
+dunning_attempts: integer("dunning_attempts").default(0),
+emailed_at: timestamp("emailed_at"),
+pdf_url: text("pdf_url"),
+line_items: jsonb("line_items"),
+amount_in_words: text("amount_in_words"),
+cess_amount: numeric("cess_amount", { precision: 12, scale: 2 }),
+igst_amount: numeric("igst_amount", { precision: 12, scale: 2 }),
+sgst_amount: numeric("sgst_amount", { precision: 12, scale: 2 }),
+cgst_amount: numeric("cgst_amount", { precision: 12, scale: 2 }),
+subtotal_amount: numeric("subtotal_amount", { precision: 12, scale: 2 }),
+recipient_address: jsonb("recipient_address"),
+recipient_name: text("recipient_name"),
+recipient_gstin: text("recipient_gstin"),
+supplier_gstin: text("supplier_gstin"),
+place_of_supply: text("place_of_supply"),
+invoice_number: text("invoice_number").unique(),
+id: uuid("id").primaryKey().defaultRandom(),
   agency_id: uuid("agency_id").references(() => agencies.id, { onDelete: 'cascade' }).notNull(),
   amount: integer("amount").notNull(), // Amount in paise
   currency: text("currency").default("INR").notNull(),
@@ -632,7 +700,8 @@ export const invoices = pgTable("invoices", {
 });
 
 export const ai_insights = pgTable("ai_insights", {
-  id: uuid("id").primaryKey().defaultRandom(),
+    deleted_at: timestamp("deleted_at"),
+id: uuid("id").primaryKey().defaultRandom(),
   agency_id: uuid("agency_id").references(() => agencies.id, { onDelete: 'cascade' }).notNull(),
   type: text("type").notNull(), // 'summary' | 'anomaly' | 'recommendation'
   title: text("title").notNull(),
@@ -663,7 +732,12 @@ export const webhook_events = pgTable("webhook_events", {
 });
 
 export const audit_logs = pgTable("audit_logs", {
-  id: uuid("id").primaryKey().defaultRandom(),
+            metadata: jsonb("metadata"),
+target_name: text("target_name"),
+target_id: text("target_id"),
+user_agent: text("user_agent"),
+ip_address: text("ip_address"),
+id: uuid("id").primaryKey().defaultRandom(),
   agency_id: uuid("agency_id").references(() => agencies.id, { onDelete: 'cascade' }).notNull(),
   user_id: text("user_id").notNull(),
   action: text("action").notNull(),

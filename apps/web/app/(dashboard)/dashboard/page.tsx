@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { motion } from "framer-motion";
 
 export default function DashboardPage() {
-  const { permissions, isLoading: isLoadingPermissions } = usePermissions();
+  const { permissions, roleName, isLoading: isLoadingPermissions } = usePermissions();
   const router = useRouter();
 
   useEffect(() => {
@@ -32,6 +32,10 @@ export default function DashboardPage() {
   const { data: recentActivity, isLoading: isLoadingActivity } = trpc.analytics.getRecentActivity.useQuery(undefined, { staleTime: 60 * 1000 });
   const { data: dueTasks, isLoading: isLoadingTasks } = trpc.analytics.getDueTasks.useQuery(undefined, { staleTime: 5 * 60 * 1000 });
   
+  const { data: churnIndicators, isLoading: isLoadingChurn } = trpc.agency.churnIndicators.useQuery(undefined, { 
+    enabled: permissions?.viewClients !== "NONE" && (roleName === "owner" || roleName === "admin" || roleName === "Owner")
+  });
+
   const currentMonthStr = new Date(new Date().setDate(1)).toISOString().split('T')[0].substring(0, 7); // e.g. '2024-05'
   const { data: profitSummary, isLoading: isLoadingProfit } = trpc.profitabilityV2.getMonthSummary.useQuery({ month: currentMonthStr }, { enabled: permissions?.viewProfitability });
 
@@ -344,6 +348,42 @@ export default function DashboardPage() {
               </CardContent>
             </Card>
           </motion.div>
+
+          {/* At Risk Clients Widget */}
+          {churnIndicators && churnIndicators.length > 0 && (
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, delay: 0.45 }}
+            >
+              <Card className="bg-white dark:bg-slate-900 border border-red-100 dark:border-red-900 shadow-sm rounded-2xl overflow-hidden">
+                <div className="bg-red-50 dark:bg-red-900/20 px-5 py-3 border-b border-red-100 dark:border-red-900/50 flex justify-between items-center">
+                  <div className="flex items-center gap-2">
+                    <Activity className="w-4 h-4 text-red-600 dark:text-red-400" />
+                    <CardTitle className="text-sm font-bold text-red-900 dark:text-red-100">At-Risk Clients</CardTitle>
+                  </div>
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-100 dark:bg-red-900/50 text-red-600 dark:text-red-400">
+                    Needs Attention
+                  </span>
+                </div>
+                <CardContent className="p-0 max-h-[240px] overflow-y-auto">
+                  {churnIndicators.map((item: any) => (
+                    <div key={item.client.id} className="flex items-center justify-between p-4 border-b border-slate-100 dark:border-slate-800 last:border-0 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
+                      <div className="min-w-0 pr-4">
+                        <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
+                          {item.client.name}
+                        </p>
+                        <p className="text-xs text-slate-500 mt-0.5">Health Score: <span className="font-bold text-red-600">{item.healthScore}</span>/100</p>
+                      </div>
+                      <Button variant="outline" size="sm" className="h-7 text-xs font-semibold whitespace-nowrap px-3 shadow-sm border-slate-200 dark:border-slate-700" asChild>
+                        <Link href={`/clients/${item.client.id}`}>View</Link>
+                      </Button>
+                    </div>
+                  ))}
+                </CardContent>
+              </Card>
+            </motion.div>
+          )}
 
           {/* Tasks Due Today */}
           <motion.div

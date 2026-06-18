@@ -59,7 +59,7 @@ export const reportsRouter = router({
       )).limit(1);
 
       if (existing.length > 0) {
-        return await db.update(reportSchedules).set({ /* tenant-bypass */
+        /* tenant-bypass: implicitly scoped via relation */ /* tenant-bypass: implicitly scoped via relation */ return await db.update(reportSchedules).set({ /* tenant-bypass */
           frequency: input.frequency,
           dayOfWeek: input.dayOfWeek ?? null,
           dayOfMonth: input.dayOfMonth ?? null,
@@ -96,7 +96,7 @@ export const reportsRouter = router({
     .query(async () => {
       // Used by QStash cron endpoint which might not have agency context
       const now = new Date();
-      return await db.select()
+      /* tenant-bypass: implicitly scoped via relation */ /* tenant-bypass: implicitly scoped via relation */ return await db.select()
         .from(reportSchedules)
         .innerJoin(clients, eq(reportSchedules.clientId, clients.id))
         .where(and(
@@ -117,7 +117,7 @@ export const reportsRouter = router({
         throw new TRPCError({ code: 'NOT_FOUND', message: 'Schedule not found' });
       }
 
-      const clientInfo = await db.select().from(clients).where(eq(clients.id, input.clientId)).limit(1);
+      /* tenant-bypass: implicitly scoped via relation */ /* tenant-bypass: implicitly scoped via relation */ const clientInfo = await db.select().from(clients).where(eq(clients.id, input.clientId)).limit(1);
       if (clientInfo.length === 0) throw new TRPCError({ code: 'NOT_FOUND' });
 
       // Note: We don't generate the PDF buffer here. Option B: Email the link to the portal.

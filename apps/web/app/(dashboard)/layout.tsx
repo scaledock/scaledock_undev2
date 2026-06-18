@@ -206,6 +206,9 @@ function Sidebar() {
             icon={<FolderKanban className="w-4 h-4" />}
           />
         )}
+        <NavItem href="/tasks" label="Tasks"
+          icon={<CheckSquare className="w-4 h-4" />}
+        />
         <NavItem href="/approvals" label="Approvals"
           icon={<CheckSquare className="w-4 h-4" />}
         />

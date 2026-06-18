@@ -35,7 +35,10 @@ export function extractStoragePath(url: string, bucket: string): string {
 }
 
 /**
- * Creates a signed URL valid for 60 minutes (3600 seconds)
+ * EVERY SIGNED URL MUST BE GENERATED IN A SERVER COMPONENT OR SERVER ACTION.
+ * NEVER CACHE THESE URLS CLIENT-SIDE.
+ * 
+ * Creates a signed URL valid for 5 minutes (300 seconds) for downloading
  */
 export async function generateSignedUrl(bucket: string, storagePath: string, agencyId: string): Promise<string> {
   // Scoping check: Enforce that the storage path ALWAYS starts with the agencyId.
@@ -49,11 +52,35 @@ export async function generateSignedUrl(bucket: string, storagePath: string, age
   const { data, error } = await supabaseAdmin
     .storage
     .from(bucket)
-    .createSignedUrl(storagePath, 3600); // 60 minutes
+    .createSignedUrl(storagePath, 300); // 5 minutes
 
   if (error || !data) {
     console.error(`Failed to generate signed URL for ${bucket}/${storagePath}`, error);
     throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: "Failed to generate secure file link" });
+  }
+
+  return data.signedUrl;
+}
+
+/**
+ * Creates a signed URL valid for 60 seconds for quick previews
+ */
+export async function getSignedPreviewUrl(bucket: string, storagePath: string, agencyId: string): Promise<string> {
+  if (!storagePath.startsWith(`${agencyId}/`)) {
+    throw new TRPCError({ 
+      code: 'FORBIDDEN', 
+      message: 'Access denied: Path does not belong to the requested agency scope' 
+    });
+  }
+
+  const { data, error } = await supabaseAdmin
+    .storage
+    .from(bucket)
+    .createSignedUrl(storagePath, 60); // 60 seconds
+
+  if (error || !data) {
+    console.error(`Failed to generate preview URL for ${bucket}/${storagePath}`, error);
+    throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: "Failed to generate secure preview link" });
   }
 
   return data.signedUrl;
@@ -86,19 +113,4 @@ export async function generateSignedUploadUrl(bucket: string, storagePath: strin
     token: data.token,
     path: storagePath
   };
-}
-
-// Keeping legacy names temporarily to avoid breaking existing routers during the transition
-export async function createSignedUrl(filePath: string): Promise<string> {
-  // Temporarily fallback for approvals which hasn't been migrated yet
-  const { data, error } = await supabaseAdmin.storage.from(APPROVALS_BUCKET).createSignedUrl(filePath, 14400);
-  if (error || !data) throw new Error("Failed to generate secure file link");
-  return data.signedUrl;
-}
-
-export async function createUploadSignedUrl(filePath: string): Promise<{ signedUrl: string, token: string }> {
-  // Temporarily fallback for approvals
-  const { data, error } = await supabaseAdmin.storage.from(APPROVALS_BUCKET).createSignedUploadUrl(filePath);
-  if (error || !data) throw new Error("Failed to generate secure upload link");
-  return { signedUrl: data.signedUrl, token: data.token };
 }

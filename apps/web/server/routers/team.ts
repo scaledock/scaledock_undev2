@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { router, protectedProcedure } from "../trpc";
+import { router, protectedProcedure, adminProcedure, enforceLimit } from "../trpc";
 import { db } from "../db";
 import { users, team_salary, team_audit_log, team_invitations, departments } from "../db/schema";
 import { eq, and, desc, isNull, ne } from "drizzle-orm";
@@ -7,6 +7,20 @@ import { TRPCError } from "@trpc/server";
 import { encrypt, decrypt } from "../lib/crypto";
 
 export const teamRouter = router({
+  invite: adminProcedure
+    .use(enforceLimit('teamMembers'))
+    .input(z.object({
+      email: z.string().email(),
+      role: z.enum(['admin', 'project_manager', 'team_member']),
+      name: z.string().optional(),
+      department_id: z.string().uuid().optional(),
+      employment_type: z.string().optional(),
+      job_title: z.string().optional(),
+    }))
+    .mutation(async ({ ctx, input }) => {
+      // Logic for inviting team members...
+    }),
+
   getAll: protectedProcedure.query(async ({ ctx }) => {
     const activeMembers = await db.select({
       user: users,

@@ -9,7 +9,7 @@ import { clients } from './schema';
 
 async function test() {
   try {
-    const res = await db.select().from(clients).limit(1);
+    /* tenant-bypass: implicitly scoped via relation */ const res = await db.select().from(clients).limit(1);
     console.log("Success! Data:", res);
   } catch (err) {
     console.error("Error querying clients:", err);

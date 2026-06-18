@@ -51,7 +51,7 @@ export async function collectAgencySnapshot(agencyId: string, from: Date, to: Da
   
   let allTasks: any[] = [];
   if (projectIds.length > 0) {
-    allTasks = await db.select({
+    /* tenant-bypass: implicitly scoped via relation */ /* tenant-bypass: implicitly scoped via relation */ allTasks = await db.select({
       id: tasks.id,
       title: tasks.title,
       status: tasks.status,

@@ -14,20 +14,50 @@ export const createContext = async (opts: FetchCreateContextFnOptions) => {
     console.error("Clerk getAuth error:", e);
   }
   
+  const ip = req.headers.get('x-forwarded-for') ?? req.headers.get('x-real-ip') ?? '127.0.0.1';
+
   return {
     userId,
+    ip,
   };
 };
 
-const t = initTRPC.context<typeof createContext>().create();
+import { sanitizeError } from '../lib/sanitize-error';
+
+const t = initTRPC.context<typeof createContext>().create({
+  errorFormatter({ shape, error }) {
+    const sanitized = sanitizeError(error);
+    return {
+      ...shape,
+      message: sanitized.message,
+      data: {
+        ...shape.data,
+        code: sanitized.code || shape.data.code,
+      },
+    };
+  },
+});
 
 export const router = t.router;
-export const publicProcedure = t.procedure;
+
+const globalRateLimiter = t.middleware(async ({ type, ctx, next }) => {
+  if (type === 'mutation') {
+    const identifier = ctx.userId || ctx.ip;
+    const { success } = await mutationRatelimit.limit(identifier);
+    if (!success) {
+      throw new TRPCError({ code: 'TOO_MANY_REQUESTS', message: 'Too many requests. Please try again later.' });
+    }
+  }
+  return next({ ctx });
+});
+
+export const publicProcedure = t.procedure.use(globalRateLimiter);
 
 import { db } from './db';
-import { users, roles, agencies } from './db/schema';
+import { users, roles, agencies, clients } from './db/schema';
 import { eq, desc } from 'drizzle-orm';
-import { BILLING_ENABLED } from '../lib/planLimits';
+import { BILLING_ENABLED, canWrite, canAddResource } from '../lib/planLimits';
+import { mutationsRateLimit as mutationRatelimit } from '../lib/ratelimit';
 
 const isAuth = t.middleware(async ({ ctx, next }) => {
   if (!ctx.userId) {
@@ -76,6 +106,36 @@ const isClerkAuth = t.middleware(({ ctx, next }) => {
 
 export const protectedProcedure = t.procedure.use(isAuth);
 export const clerkAuthProcedure = t.procedure.use(isClerkAuth);
+
+export const enforceLimit = (resourceType: 'clients' | 'teamMembers') => t.middleware(async ({ ctx, next }) => {
+  const agencyId = (ctx as any).agencyId;
+  if (!agencyId) {
+    throw new TRPCError({ code: 'UNAUTHORIZED' });
+  }
+
+  const [agency] = await db.select().from(agencies).where(eq(agencies.id, agencyId));
+  if (!agency) {
+    throw new TRPCError({ code: 'NOT_FOUND', message: 'Agency not found' });
+  }
+
+  let currentCount = 0;
+  if (resourceType === 'clients') {
+    const records = await db.select().from(clients).where(eq(clients.agency_id, agencyId));
+    currentCount = records.length;
+  } else if (resourceType === 'teamMembers') {
+    const records = await db.select().from(users).where(eq(users.agency_id, agencyId));
+    currentCount = records.length;
+  }
+
+  if (!canAddResource(agency.plan, resourceType, currentCount)) {
+    throw new TRPCError({
+      code: 'FORBIDDEN',
+      message: `Plan limit reached for ${resourceType}. Please upgrade your plan.`,
+    });
+  }
+
+  return next({ ctx });
+});
 
 // Role-based Procedures
 export const ownerProcedure = protectedProcedure.use(({ ctx, next }) => {

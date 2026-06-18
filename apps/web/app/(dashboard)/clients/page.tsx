@@ -15,6 +15,7 @@ import Link from "next/link";
 import { usePermissions } from "@/components/providers/PermissionsProvider";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Users } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 
 export default function ClientsPage() {
   const { permissions, roleName } = usePermissions();
@@ -66,9 +67,12 @@ export default function ClientsPage() {
     }
   });
 
+  const [riskFilter, setRiskFilter] = useState<string>("all");
+
   const filteredClients = clients?.filter(c => 
-    c.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
-    c.type.toLowerCase().includes(searchQuery.toLowerCase())
+    (c.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
+    c.type.toLowerCase().includes(searchQuery.toLowerCase())) &&
+    (riskFilter === "all" || c.churnRiskLevel === riskFilter)
   );
 
   const onAddSubmit = (e: React.FormEvent<HTMLFormElement>) => {
@@ -225,6 +229,19 @@ export default function ClientsPage() {
               placeholder="Search clients..." 
             />
           </div>
+
+          <Select value={riskFilter} onValueChange={setRiskFilter}>
+            <SelectTrigger className="w-[130px] bg-white dark:bg-[#0F172A] border-slate-200 dark:border-slate-800 h-10">
+              <SelectValue placeholder="Risk Level" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Risks</SelectItem>
+              <SelectItem value="critical">Critical</SelectItem>
+              <SelectItem value="high">High</SelectItem>
+              <SelectItem value="medium">Medium</SelectItem>
+              <SelectItem value="low">Low</SelectItem>
+            </SelectContent>
+          </Select>
 
           <div className="flex bg-white dark:bg-[#0F172A] rounded-lg border border-slate-200 dark:border-slate-800 p-1 shadow-sm">
             <button 
@@ -475,6 +492,7 @@ export default function ClientsPage() {
                 <TableHead className="h-12 font-semibold text-slate-600 dark:text-slate-300">Service / Industry</TableHead>
                 <TableHead className="h-12 font-semibold text-slate-600 dark:text-slate-300">Contact</TableHead>
                 <TableHead className="h-12 font-semibold text-slate-600 dark:text-slate-300">Status</TableHead>
+                <TableHead className="h-12 font-semibold text-slate-600 dark:text-slate-300">Risk</TableHead>
                 <TableHead className="h-12 font-semibold text-slate-600 dark:text-slate-300 text-right">Revenue / Retainer</TableHead>
                 <TableHead className="h-12 w-[50px]"></TableHead>
               </TableRow>
@@ -509,6 +527,18 @@ export default function ClientsPage() {
                   </TableCell>
                   <TableCell>
                     {getStatusBadge(client.status)}
+                  </TableCell>
+                  <TableCell>
+                    {client.churnRiskLevel ? (
+                      <Badge variant="outline" className={
+                        client.churnRiskLevel === 'critical' ? 'border-red-200 text-red-600' :
+                        client.churnRiskLevel === 'high' ? 'border-orange-200 text-orange-600' :
+                        client.churnRiskLevel === 'medium' ? 'border-amber-200 text-amber-600' :
+                        'border-emerald-200 text-emerald-600'
+                      }>
+                        {client.churnRiskLevel}
+                      </Badge>
+                    ) : '-'}
                   </TableCell>
                   <TableCell className="text-right">
                     {isOwnerOrAdmin ? (

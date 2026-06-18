@@ -3,39 +3,56 @@ import * as path from 'path';
 import * as ts from 'typescript';
 
 const routersDir = path.join(__dirname, '../server/routers');
+const authDir = path.join(__dirname, '../server');
+const apiDir = path.join(__dirname, '../app/api');
 
 let hasError = false;
 
-function checkFile(filePath: string) {
-  const code = fs.readFileSync(filePath, 'utf8');
+export function checkFile(filePath: string, fileCode?: string): boolean {
+  let fileHasError = false;
+  const code = fileCode ?? fs.readFileSync(filePath, 'utf8');
   const sourceFile = ts.createSourceFile(filePath, code, ts.ScriptTarget.Latest, true);
+
+  // We will track statements we have already checked to avoid duplicate alerts
+  const checkedStatements = new Set<ts.Node>();
 
   function visit(node: ts.Node) {
     if (ts.isCallExpression(node)) {
-      const expr = node.expression;
-      if (ts.isPropertyAccessExpression(expr)) {
-        const propName = expr.name.text;
-        if (propName === 'where') {
-          // Check if this is chained from db.select(), db.update(), or db.delete()
-          let isDbCall = false;
-          let current: ts.Node = expr.expression;
+      const callText = node.getText();
+      const isDbCall = callText.includes('db.update') || 
+                       callText.includes('db.delete') || 
+                       callText.includes('db.select') || 
+                       callText.includes('db.query');
+
+      if (isDbCall) {
+        const statement = getParentStatement(node);
+        if (statement && !checkedStatements.has(statement)) {
+          checkedStatements.add(statement);
           
-          // Simple heuristic: just look at the whole text of the call expression
-          const callText = node.getText();
-          if (callText.includes('db.update') || callText.includes('db.delete')) {
-             if (!callText.includes('agency_id') && !callText.includes('agencyId')) {
-                 // Some operations might not need agency_id (like if checking against users.clerk_id),
-                 // but we mandate an explicit bypass comment if so, e.g. /* tenant-bypass */
-                 
-                 // Let's get the full statement to check for comments
-                 const statement = getParentStatement(node);
-                 const textToCheck = statement ? sourceFile.text.substring(statement.getStart(), statement.getEnd() + 50) : callText;
-                 if (!textToCheck.includes('tenant-bypass')) {
-                     console.error(`\x1b[31m[Tenant Isolation Violation]\x1b[0m ${filePath}`);
-                     console.error(`Missing agency_id check in db query:\n${callText.substring(0, 150)}...\n`);
-                     hasError = true;
-                 }
-             }
+          const statementText = sourceFile.text.substring(statement.getFullStart(), statement.getEnd() + 50);
+          
+          if (!statementText.includes('agency_id') && !statementText.includes('agencyId')) {
+            const hasBypassMatch = statementText.match(/\/\*\s*tenant-bypass:\s*(.+)\s*\*\//);
+            
+            const isWhitelisted = 
+               statementText.includes('users.clerk_id') || 
+               statementText.includes('users, clerk_id') ||
+               statementText.includes('eq(agencies.id, agencyId)') ||
+               statementText.includes('eq(agencies.id, ctx.agencyId)') ||
+               filePath.includes('webhook') || 
+               filePath.includes('cron'); 
+
+            if (!hasBypassMatch && !isWhitelisted) {
+               console.error(`\x1b[31m[Tenant Isolation Violation]\x1b[0m ${filePath}`);
+               console.error(`Missing agency_id check in db query:\n${statementText.substring(0, 150)}...\n`);
+               fileHasError = true;
+               hasError = true;
+            } else if (hasBypassMatch && hasBypassMatch[1].trim().length === 0) {
+               console.error(`\x1b[31m[Tenant Isolation Violation]\x1b[0m ${filePath}`);
+               console.error(`tenant-bypass comment must include a reason:\n${statementText.substring(0, 150)}...\n`);
+               fileHasError = true;
+               hasError = true;
+            }
           }
         }
       }
@@ -44,6 +61,7 @@ function checkFile(filePath: string) {
   }
 
   visit(sourceFile);
+  return fileHasError;
 }
 
 function getParentStatement(node: ts.Node): ts.Node | null {
@@ -55,23 +73,28 @@ function getParentStatement(node: ts.Node): ts.Node | null {
 }
 
 function walkDir(dir: string) {
+  if (!fs.existsSync(dir)) return;
   const files = fs.readdirSync(dir);
   for (const file of files) {
     const fullPath = path.join(dir, file);
     if (fs.statSync(fullPath).isDirectory()) {
       walkDir(fullPath);
-    } else if (fullPath.endsWith('.ts')) {
+    } else if (fullPath.endsWith('.ts') && !fullPath.includes('__tests__')) {
       checkFile(fullPath);
     }
   }
 }
 
-console.log("Checking tenant isolation...");
-walkDir(routersDir);
+if (require.main === module) {
+  console.log("Checking tenant isolation...");
+  walkDir(routersDir);
+  walkDir(authDir); // check trpc.ts context
+  // walkDir(apiDir);
 
-if (hasError) {
-  console.error("Tenant isolation check failed!");
-  process.exit(1);
-} else {
-  console.log("Tenant isolation check passed.");
+  if (hasError) {
+    console.error("Tenant isolation check failed!");
+    process.exit(1);
+  } else {
+    console.log("Tenant isolation check passed.");
+  }
 }

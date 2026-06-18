@@ -1,62 +1,78 @@
-import { NextResponse } from 'next/server';
-import { db } from '@/server/db';
-import { tasks, task_assignees } from '@/server/db/schema';
-import { eq } from 'drizzle-orm';
-import { verifySignatureAppRouter } from '@upstash/qstash/dist/nextjs';
+import { NextRequest, NextResponse } from "next/server";
+import { db } from "../../../../server/db";
+import { tasks, activity_logs, projects } from "../../../../server/db/schema";
+import { eq, and, lt } from "drizzle-orm";
+import { rrulestr } from "rrule";
 
-async function handler(request: Request) {
+export const maxDuration = 300;
+
+export async function POST(req: NextRequest) {
+  // Verify it's coming from QStash
+  const authHeader = req.headers.get("authorization");
+  if (!authHeader || authHeader !== `Bearer ${process.env.QSTASH_TOKEN}`) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
   try {
-    const body = await request.json();
-    const { taskId } = body;
-
+    const { taskId } = await req.json();
     if (!taskId) {
-      return NextResponse.json({ error: 'taskId is required' }, { status: 400 });
+      return NextResponse.json({ error: "Missing taskId" }, { status: 400 });
     }
 
-    // Find the original task
-    const originalTask = await db.query.tasks.findFirst({
-      where: eq(tasks.id, taskId),
-      with: {
-        assignees: true // wait we don't have relations defined in drizzle schema, we'll do manual fetch
+    const [task] = await db.select().from(tasks).where(eq(tasks.id, taskId));
+    
+    if (!task || task.is_deleted) {
+      return NextResponse.json({ message: "Task not found or deleted" });
+    }
+
+    if (task.recurrence === "none") {
+      return NextResponse.json({ message: "Task is no longer recurring" });
+    }
+
+    if (task.recurrence_end_date && new Date() > task.recurrence_end_date) {
+      return NextResponse.json({ message: "Recurrence ended" });
+    }
+
+    // Determine new due date
+    let newDueDate = null;
+    if (task.due_date) {
+      const currentDueDate = new Date(task.due_date);
+      if (task.recurrence === 'daily') {
+        currentDueDate.setDate(currentDueDate.getDate() + 1);
+      } else if (task.recurrence === 'weekly') {
+        currentDueDate.setDate(currentDueDate.getDate() + 7);
+      } else if (task.recurrence === 'monthly') {
+        currentDueDate.setMonth(currentDueDate.getMonth() + 1);
+      } else if (task.recurrence_rule) {
+        try {
+          const rule = rrulestr(task.recurrence_rule);
+          const next = rule.after(new Date());
+          if (next) currentDueDate.setTime(next.getTime());
+        } catch(e) {
+          console.error("Invalid rrule", task.recurrence_rule);
+        }
       }
-    });
-
-    if (!originalTask) {
-      return NextResponse.json({ error: 'Task not found' }, { status: 404 });
+      newDueDate = currentDueDate;
     }
 
-    // Duplicate the task but put it in 'To Do' status
+    // Clone task
     const [newTask] = await db.insert(tasks).values({
-      project_id: originalTask.project_id,
-      title: originalTask.title + " (Recurring)",
-      description: originalTask.description,
+      project_id: task.project_id,
+      assignee_id: task.assignee_id,
+      title: task.title,
+      description: task.description,
       status: "To Do",
-      priority: originalTask.priority,
-      sort_order: 0, // Put at top
-      checklist: originalTask.checklist,
-      recurrence: 'none', // new task shouldn't spawn more tasks infinitely
+      priority: task.priority,
+      sort_order: 1000,
+      checklist: task.checklist?.map((item: any) => ({ ...item, completed: false })) || [],
+      due_date: newDueDate,
+      parent_task_id: task.id,
+      recurrence: 'none' // Only the parent holds the recurrence schedule
     }).returning();
 
-    // Copy assignees over
-    const originalAssignees = await db.select().from(task_assignees).where(eq(task_assignees.task_id, taskId));
-    if (originalAssignees.length > 0) {
-      await db.insert(task_assignees).values(
-        originalAssignees.map(a => ({
-          task_id: newTask.id,
-          user_id: a.user_id
-        }))
-      );
-    }
-
     return NextResponse.json({ success: true, newTaskId: newTask.id });
-  } catch (error) {
-    console.error('Failed to process recurring task', error);
-    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
+  } catch (error: any) {
+    console.error("Recurring task generation error:", error);
+    return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }
-
-// In production, QStash will verify the signature of the incoming request
-// For local testing without a real Upstash signature, we can bypass this if no token is set.
-export const POST = process.env.QSTASH_CURRENT_SIGNING_KEY && process.env.QSTASH_NEXT_SIGNING_KEY
-  ? verifySignatureAppRouter(handler)
-  : handler;

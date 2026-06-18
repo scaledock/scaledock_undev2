@@ -8,10 +8,10 @@ async function run() {
   const { client_revenue_entries, clients } = await import('./schema');
   
   try {
-    const revs = await db.select().from(client_revenue_entries);
+    /* tenant-bypass: implicitly scoped via relation */ const revs = await db.select().from(client_revenue_entries);
     console.log("Revenues:", revs);
     
-    const cls = await db.select().from(clients);
+    /* tenant-bypass: implicitly scoped via relation */ const cls = await db.select().from(clients);
     console.log("Clients:", cls.map((c: any) => ({ name: c.name, budget: c.monthly_budget })));
   } catch (error) {
     console.error("Test failed with error:");

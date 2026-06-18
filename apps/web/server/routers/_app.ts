@@ -18,11 +18,15 @@ import { profitabilityV2Router } from './profitability_v2';
 import { reportsRouter } from './reports';
 import { aiInsightsRouter } from './aiInsights';
 import { aiProviderRouter } from './aiProvider';
+import { auditRouter } from './audit';
+import { churnRouter } from './churn';
+import { invoicesRouter } from './invoices';
 
 import { authRouter } from './auth';
 
 export const appRouter = router({
   auth: authRouter,
+  invoices: invoicesRouter,
   onboarding: onboardingRouter,
   clients: clientsRouter,
   projects: projectsRouter,
@@ -42,6 +46,8 @@ export const appRouter = router({
   reports: reportsRouter,
   aiInsights: aiInsightsRouter,
   aiProvider: aiProviderRouter,
+  audit: auditRouter,
+  churn: churnRouter,
 });
 
 export type AppRouter = typeof appRouter;

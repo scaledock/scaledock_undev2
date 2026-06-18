@@ -21,6 +21,13 @@ const envSchema = z.object({
   GROQ_API_KEY: z.string().optional(),
   NEXT_PUBLIC_SENTRY_DSN_CLIENT: z.string().url().optional(),
   SENTRY_DSN_SERVER: z.string().url().optional(),
+  UPSTASH_REDIS_REST_URL: z.string().url().optional(),
+  UPSTASH_REDIS_REST_TOKEN: z.string().optional(),
+  QSTASH_CURRENT_SIGNING_KEY: z.string().optional(),
+  QSTASH_NEXT_SIGNING_KEY: z.string().optional(),
+  QSTASH_URL: z.string().url().optional(),
+  QSTASH_TOKEN: z.string().optional(),
+  ENCRYPTION_KEY: z.string().optional(),
 });
 
 let parsedEnvData: any = {};

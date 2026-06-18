@@ -1,6 +1,7 @@
-import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
+import { clerkMiddleware, createRouteMatcher, clerkClient } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { sanitizeError } from "./lib/sanitize-error";
 
 const isDashboardRoute = createRouteMatcher([
   "/",
@@ -35,13 +36,68 @@ export default clerkMiddleware(async (auth, req: NextRequest) => {
 
   const isAppDomain = isAppHost || isPreviewHost || isLocalHost;
 
-  // If on app domain and not authenticated, redirect to sign-in
+  // If on app domain and not authenticated, redirect to login
   if (isAppDomain && isDashboardRoute(req)) {
-    const { userId } = await auth();
-    if (!userId) {
-      const signInUrl = new URL("/sign-in", req.url);
-      signInUrl.searchParams.set("redirect_url", req.url);
-      return NextResponse.redirect(signInUrl);
+    const authObj = await auth();
+    if (!authObj.userId) {
+      const loginUrl = new URL("/login", req.url);
+      loginUrl.searchParams.set("redirect_url", req.url);
+      return NextResponse.redirect(loginUrl);
+    }
+    
+    // Email verification gate
+    if (
+      authObj.sessionClaims?.email_verified === false && 
+      req.nextUrl.pathname !== '/verify-email'
+    ) {
+      return NextResponse.redirect(new URL("/verify-email", req.url));
+    }
+  }
+
+  // CSRF Protection for non-GET requests
+  if (req.method !== 'GET' && req.method !== 'OPTIONS' && req.method !== 'HEAD') {
+    const origin = req.headers.get('origin');
+    const referer = req.headers.get('referer');
+    const isWebhook = req.nextUrl.pathname.startsWith('/api/webhooks/');
+
+    if (!isWebhook) {
+      const allowedOrigins = [
+        'https://scaledock.in',
+        'https://www.scaledock.in',
+        'https://app.scaledock.in',
+        'http://localhost:3000',
+      ];
+      
+      let isValidOrigin = false;
+
+      if (origin) {
+        if (allowedOrigins.includes(origin)) {
+          isValidOrigin = true;
+        } else {
+          try {
+            const originUrl = new URL(origin);
+            if (APP_HOSTS.includes(originUrl.hostname) || MARKETING_HOSTS.includes(originUrl.hostname) || originUrl.hostname.endsWith('.vercel.app')) {
+              isValidOrigin = true;
+            }
+          } catch (e) {}
+        }
+      } else if (referer) {
+        // Fallback to referer if origin is missing
+        try {
+          const refererUrl = new URL(referer);
+          if (APP_HOSTS.includes(refererUrl.hostname) || MARKETING_HOSTS.includes(refererUrl.hostname) || refererUrl.hostname.endsWith('.vercel.app') || refererUrl.hostname === 'localhost') {
+            isValidOrigin = true;
+          }
+        } catch (e) {}
+      }
+
+      if (!isValidOrigin) {
+        const errorData = sanitizeError(new Error('CSRF token mismatch or invalid origin.'));
+        return new NextResponse(
+          JSON.stringify({ message: errorData.message, code: 'FORBIDDEN' }), 
+          { status: 403, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
     }
   }
 

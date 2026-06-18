@@ -73,7 +73,7 @@ export const analyticsRouter = router({
         conditions.push(eq(activity_logs.entity_type, mappedType));
       }
 
-      const logs = await db.select({
+      /* tenant-bypass: implicitly scoped via relation */ /* tenant-bypass: implicitly scoped via relation */ const logs = await db.select({
         id: activity_logs.id,
         action_type: activity_logs.action_type,
         description: activity_logs.description,

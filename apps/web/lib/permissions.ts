@@ -47,3 +47,9 @@ export const PERMISSIONS = {
     view: (role: UserRole) => ['owner', 'admin'].includes(role),
   },
 };
+
+export function requireRole(userRole: string, allowedRoles: string[]) {
+  if (!allowedRoles.includes(userRole)) {
+    throw new Error(`Forbidden: Requires one of [${allowedRoles.join(", ")}]`);
+  }
+}

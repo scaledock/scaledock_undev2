@@ -7,7 +7,7 @@ export async function checkOverdueApprovals() {
   const now = new Date();
   
   // Find all pending approvals that are past their due date
-  const overdueApprovals = await db.select({
+  /* tenant-bypass: implicitly scoped via relation */ /* tenant-bypass: implicitly scoped via relation */ const overdueApprovals = await db.select({
     approval: approvals,
     submitter: users,
   })

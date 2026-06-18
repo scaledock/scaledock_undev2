@@ -19,6 +19,6 @@ if (!key_id || !key_secret) {
 }
 
 export const razorpay = new Razorpay({
-  key_id: key_id || '',
-  key_secret: key_secret || '',
+  key_id: key_id || 'dummy_key',
+  key_secret: key_secret || 'dummy_secret',
 });
