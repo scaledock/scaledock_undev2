@@ -5,6 +5,7 @@ import { eq, and, desc, sql, inArray, gte } from 'drizzle-orm';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { generateSignedUrl, generateSignedUploadUrl, extractStoragePath, CLIENT_FILES_BUCKET } from '../../lib/supabase/storage';
+import { logAudit } from '../../lib/audit';
 
 export const portalRouter = router({
   getClientDashboard: protectedProcedure.query(async ({ ctx }) => {
@@ -218,6 +219,15 @@ export const portalRouter = router({
         type: input.type,
         url: input.storagePath,
       }).returning();
+
+      await logAudit({
+        agencyId: ctx.user.agency_id,
+        userId: ctx.user.id,
+        action: 'file.uploaded',
+        targetId: file.id,
+        targetName: file.name,
+      });
+
       return file;
     }),
 

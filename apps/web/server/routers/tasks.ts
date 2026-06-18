@@ -6,6 +6,7 @@ import { eq, and, desc, asc, inArray } from 'drizzle-orm';
 import { TRPCError } from '@trpc/server';
 import { createNotification } from '../services/notifications';
 import { env } from '@/lib/env';
+import { logAudit } from '../../lib/audit';
 
 export const tasksRouter = router({
   listByProject: protectedProcedure
@@ -508,6 +509,13 @@ export const tasksRouter = router({
       const { softDeleteEntity } = await import('../db/softDelete');
       await softDeleteEntity('task', input.taskId, ctx.agencyId);
       
+      await logAudit({
+        agencyId: ctx.agencyId,
+        userId: ctx.user!.id,
+        action: 'task.deleted',
+        targetId: input.taskId,
+      });
+
       return { success: true };
     }),
 });

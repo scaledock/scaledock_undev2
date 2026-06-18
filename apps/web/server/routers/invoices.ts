@@ -1,6 +1,6 @@
 import { router, protectedProcedure } from '../trpc';
 import { db } from '../db';
-import { invoices } from '../db/schema';
+import { invoices, agencies } from '../db/schema';
 import { eq, desc, and } from 'drizzle-orm';
 import { z } from 'zod';
 import { calculateGst, amountToIndianWords, generateInvoiceNumber } from '../../lib/gst';
@@ -11,12 +11,10 @@ export const invoicesRouter = router({
       status: z.string().optional()
     }).optional())
     .query(async ({ ctx, input }) => {
-      const condition = input?.status 
-        ? and(eq(invoices.agency_id, ctx.agencyId), eq(invoices.status, input.status))
-        : eq(invoices.agency_id, ctx.agencyId);
-        
       return db.query.invoices.findMany({
-        where: condition,
+        where: input?.status 
+          ? and(eq(invoices.agency_id, ctx.agencyId), eq(invoices.status, input.status))
+          : eq(invoices.agency_id, ctx.agencyId),
         orderBy: [desc(invoices.created_at)],
       });
     }),
@@ -38,8 +36,12 @@ export const invoicesRouter = router({
     .mutation(async ({ ctx, input }) => {
       // Fetch agency details for supplier state code
       const agency = await db.query.agencies.findFirst({
-        where: eq(invoices.id, ctx.agencyId) // Note: using agencies in actual query, here we simplify
-      }) as any; // Using any for bypass typing issues in this simplified snippet
+        where: eq(agencies.id, ctx.agencyId)
+      });
+
+      if (!agency) {
+        throw new Error("Agency not found");
+      }
 
       // Calculate totals
       let subtotal = 0;
@@ -49,16 +51,29 @@ export const invoicesRouter = router({
         return { ...item, amount };
       });
 
-      // Dummy state codes for now - in production read from agency address and placeOfSupply
-      const supplierState = "27"; // Maharashtra
-      const recipientState = "27"; // Same state default
+      const supplierState = agency.gst_state_code;
+      const recipientState = input.placeOfSupply;
       
       const { igst, cgst, sgst, totalAmount } = calculateGst(subtotal, supplierState, recipientState);
       const amountWords = amountToIndianWords(totalAmount);
 
-      // Generate invoice number
-      const existingCount = await db.select().from(invoices).where(eq(invoices.agency_id, ctx.agencyId));
-      const sequence = existingCount.length + 1;
+      // Generate invoice number race-safely
+      const today = new Date();
+      const year = today.getFullYear();
+      const month = today.getMonth() + 1;
+      const fyStart = month >= 4 ? year : year - 1;
+      const fyEnd = (fyStart + 1).toString().slice(-2);
+      const fy = `${fyStart}-${fyEnd}`; // e.g. "2026-27"
+
+      const [{ next }] = await db.execute(require("drizzle-orm").sql`
+        INSERT INTO invoice_sequences (agency_id, financial_year, last_number)
+        VALUES (${ctx.agencyId}, ${fy}, 1)
+        ON CONFLICT (agency_id, financial_year)
+        DO UPDATE SET last_number = invoice_sequences.last_number + 1
+        RETURNING last_number AS next
+      `);
+
+      const sequence = Number(next);
       const invoiceNumber = generateInvoiceNumber("INV", sequence);
 
       const [newInvoice] = await db.insert(invoices).values({

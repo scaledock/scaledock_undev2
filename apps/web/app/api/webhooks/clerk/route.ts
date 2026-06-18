@@ -11,6 +11,8 @@ const webhookSecret = process.env.CLERK_WEBHOOK_SECRET || '';
 
 const qstash = process.env.QSTASH_TOKEN ? new Client({ token: process.env.QSTASH_TOKEN }) : null;
 
+import { logAudit } from '@/lib/audit';
+
 export async function POST(req: Request) {
   // Get the headers
   const headerPayload = headers();
@@ -102,14 +104,36 @@ export async function POST(req: Request) {
     }
   }
 
-  if (eventType === 'user.deleted') {
+  if (eventType === 'user.updated') {
     const { id } = evt.data;
     if (id) {
-      await db.delete(users).where(eq(users.clerk_id, id));
+      const user = await db.query.users.findFirst({ where: eq(users.clerk_id, id) });
+      if (user) {
+        await logAudit({
+          agencyId: user.agency_id,
+          userId: 'system',
+          action: 'user.updated',
+          targetId: id,
+        });
+      }
     }
   }
 
-
+  if (eventType === 'user.deleted') {
+    const { id } = evt.data;
+    if (id) {
+      const user = await db.query.users.findFirst({ where: eq(users.clerk_id, id) });
+      if (user) {
+        await logAudit({
+          agencyId: user.agency_id,
+          userId: 'system',
+          action: 'user.deleted',
+          targetId: id,
+        });
+      }
+      await db.delete(users).where(eq(users.clerk_id, id));
+    }
+  }
 
   return new Response('', { status: 200 });
 }

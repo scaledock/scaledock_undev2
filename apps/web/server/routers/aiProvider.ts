@@ -5,6 +5,7 @@ import { ai_provider_config } from '../db/schema';
 import { eq } from 'drizzle-orm';
 import { encrypt, decrypt } from '../../lib/encryption';
 import { TRPCError } from '@trpc/server';
+import { logAudit } from '../../lib/audit';
 
 export const aiProviderRouter = router({
   getAIProviderConfig: protectedProcedure.query(async ({ ctx }) => {
@@ -63,6 +64,14 @@ export const aiProviderRouter = router({
           is_active: false,
         });
       }
+
+      await logAudit({
+        agencyId: ctx.agencyId,
+        userId: ctx.user!.id,
+        action: 'ai.key_updated',
+        targetId: input.provider,
+      });
+
       return { success: true };
     }),
 
@@ -117,7 +126,16 @@ export const aiProviderRouter = router({
   }),
 
   removeAIProviderConfig: protectedProcedure.mutation(async ({ ctx }) => {
-    await db.delete(ai_provider_config).where(eq(ai_provider_config.agency_id, ctx.agencyId));
+    const config = await db.select().from(ai_provider_config).where(eq(ai_provider_config.agency_id, ctx.agencyId));
+    if (config.length > 0) {
+      await db.delete(ai_provider_config).where(eq(ai_provider_config.agency_id, ctx.agencyId));
+      await logAudit({
+        agencyId: ctx.agencyId,
+        userId: ctx.user!.id,
+        action: 'ai.key_deleted',
+        targetId: config[0].provider,
+      });
+    }
     return { success: true };
   })
 });

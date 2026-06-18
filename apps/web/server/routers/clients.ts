@@ -7,6 +7,7 @@ import { softDeleteEntity } from '../db/softDelete';
 import { canAddResource, BILLING_ENABLED } from '../../lib/planLimits';
 import { TRPCError } from '@trpc/server';
 import { generateSignedUrl, generateSignedUploadUrl, extractStoragePath, CLIENT_FILES_BUCKET } from '../../lib/supabase/storage';
+import { logAudit } from '../../lib/audit';
 
 export const clientsRouter = router({
   list: protectedProcedure
@@ -251,6 +252,14 @@ export const clientsRouter = router({
           link: `/clients/${client.id}`
         });
 
+        await logAudit({
+          agencyId: ctx.agencyId,
+          userId: ctx.user!.id,
+          action: 'client.created',
+          targetId: client.id,
+          targetName: client.name,
+        });
+
         return client;
       });
     }),
@@ -339,6 +348,14 @@ export const clientsRouter = router({
           link: `/clients/${client.id}`
         });
 
+        await logAudit({
+          agencyId: ctx.agencyId,
+          userId: ctx.user!.id,
+          action: 'client.updated',
+          targetId: client.id,
+          targetName: client.name,
+        });
+
         return client;
       });
     }),
@@ -353,6 +370,13 @@ export const clientsRouter = router({
 
       await softDeleteEntity('client', input.id, ctx.agencyId);
         
+      await logAudit({
+        agencyId: ctx.agencyId,
+        userId: ctx.user!.id,
+        action: 'client.deleted',
+        targetId: input.id,
+      });
+
       return { success: true };
     }),
 
@@ -496,6 +520,15 @@ export const clientsRouter = router({
         type: input.type,
         url: input.storagePath,
       }).returning();
+
+      await logAudit({
+        agencyId: ctx.agencyId,
+        userId: ctx.user!.id,
+        action: 'file.uploaded',
+        targetId: file.id,
+        targetName: file.name,
+      });
+
       return file;
     }),
 
@@ -503,6 +536,12 @@ export const clientsRouter = router({
     .input(z.object({ id: z.string().uuid() }))
     .mutation(async ({ ctx, input }) => {
       await db.delete(client_files).where(and(eq(client_files.id, input.id), eq(client_files.agency_id, ctx.agencyId)));
+      await logAudit({
+        agencyId: ctx.agencyId,
+        userId: ctx.user!.id,
+        action: 'file.deleted',
+        targetId: input.id,
+      });
       return { success: true };
     }),
 

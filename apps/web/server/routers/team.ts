@@ -5,6 +5,7 @@ import { users, team_salary, team_audit_log, team_invitations, departments } fro
 import { eq, and, desc, isNull, ne } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { encrypt, decrypt } from "../lib/crypto";
+import { logAudit } from "../../lib/audit";
 
 export const teamRouter = router({
   invite: adminProcedure
@@ -235,6 +236,13 @@ export const teamRouter = router({
               agencyId: ctx.agencyId,
             }
           });
+          await logAudit({
+            agencyId: ctx.agencyId,
+            userId: ctx.user!.id,
+            action: 'user.role_changed',
+            targetId: updated.id,
+            metadata: { new_role: input.role }
+          });
         }
       }
         
@@ -446,6 +454,13 @@ export const teamRouter = router({
             console.error("Failed to delete user from Clerk", e);
           }
         }
+
+        await logAudit({
+          agencyId: ctx.agencyId,
+          userId: ctx.user!.id,
+          action: 'user.removed',
+          targetId: input.id,
+        });
 
         return { success: true };
       } catch (err: any) {

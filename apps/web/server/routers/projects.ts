@@ -6,6 +6,7 @@ import { projects, clients, tasks, task_assignees, users, activity_logs } from '
 import { eq, desc, inArray, and } from 'drizzle-orm';
 import { createNotification } from '../services/notifications';
 import { env } from '@/lib/env';
+import { logAudit } from '../../lib/audit';
 
 export const projectsRouter = router({
   list: protectedProcedure
@@ -118,6 +119,14 @@ export const projectsRouter = router({
         }
       }
 
+      await logAudit({
+        agencyId: ctx.agencyId,
+        userId: ctx.user!.id,
+        action: 'project.created',
+        targetId: project.id,
+        targetName: project.name,
+      });
+
       return project;
     }),
 
@@ -150,6 +159,14 @@ export const projectsRouter = router({
         link: `/projects/${project.id}`
       });
 
+      await logAudit({
+        agencyId: ctx.agencyId,
+        userId: ctx.user!.id,
+        action: 'project.updated',
+        targetId: project.id,
+        targetName: project.name,
+      });
+
       return project;
     }),
 
@@ -173,6 +190,13 @@ export const projectsRouter = router({
       const { softDeleteEntity } = await import('../db/softDelete');
       await softDeleteEntity('project', input.id, ctx.agencyId);
       
+      await logAudit({
+        agencyId: ctx.agencyId,
+        userId: ctx.user!.id,
+        action: 'project.deleted',
+        targetId: input.id,
+      });
+
       return { success: true };
     }),
 });

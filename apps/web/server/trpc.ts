@@ -104,8 +104,8 @@ const isClerkAuth = t.middleware(({ ctx, next }) => {
   });
 });
 
-export const protectedProcedure = t.procedure.use(isAuth);
-export const clerkAuthProcedure = t.procedure.use(isClerkAuth);
+export const protectedProcedure = t.procedure.use(globalRateLimiter).use(isAuth);
+export const clerkAuthProcedure = t.procedure.use(globalRateLimiter).use(isClerkAuth);
 
 export const enforceLimit = (resourceType: 'clients' | 'teamMembers') => t.middleware(async ({ ctx, next }) => {
   const agencyId = (ctx as any).agencyId;

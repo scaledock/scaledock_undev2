@@ -6,9 +6,19 @@ import { eq } from 'drizzle-orm';
 import { BILLING_ENABLED } from '../../../../lib/planLimits';
 import { env } from '../../../../lib/env';
 
+import { logAudit } from '../../../../lib/audit';
+
+import { billingRateLimit } from '../../../../lib/ratelimit';
+
 export async function POST(req: NextRequest) {
   if (!BILLING_ENABLED) {
     return NextResponse.json({ message: 'Billing not active' }, { status: 200 });
+  }
+
+  const ip = req.headers.get('x-forwarded-for') ?? '127.0.0.1';
+  const { success } = await billingRateLimit.limit(ip);
+  if (!success) {
+    return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
   }
 
   try {
@@ -41,9 +51,10 @@ export async function POST(req: NextRequest) {
     // Handle events
     switch (event.event) {
       case 'subscription.charged':
-      case 'subscription.authenticated': {
+      case 'subscription.authenticated':
+      case 'subscription.activated': {
         const subscription = event.payload.subscription.entity;
-        const payment = event.payload.payment.entity;
+        const payment = event.payload?.payment?.entity;
 
         const [agency] = await db.select().from(agencies).where(eq(agencies.razorpay_customer_id, subscription.customer_id));
         if (agency) {
@@ -51,19 +62,35 @@ export async function POST(req: NextRequest) {
             .set({
               subscription_id: subscription.id,
               subscription_status: 'active',
+              billing_status: 'active',
               dunning_status: 'none',
             })
             .where(eq(agencies.id, agency.id));
 
-          await db.insert(invoices).values({
-            agency_id: agency.id,
-            amount: payment.amount,
-            currency: payment.currency,
-            status: 'paid',
-            razorpay_payment_id: payment.id,
-            razorpay_invoice_id: payment.invoice_id,
-            subscription_id: subscription.id,
-            billing_reason: 'subscription_cycle',
+          if (payment) {
+            await db.insert(invoices).values({
+              agency_id: agency.id,
+              amount: payment.amount,
+              currency: payment.currency,
+              status: 'paid',
+              razorpay_payment_id: payment.id,
+              razorpay_invoice_id: payment.invoice_id,
+              subscription_id: subscription.id,
+              billing_reason: 'subscription_cycle',
+            });
+            await logAudit({
+              agencyId: agency.id,
+              userId: 'system',
+              action: 'payment.captured',
+              targetId: payment.id,
+            });
+          }
+
+          await logAudit({
+            agencyId: agency.id,
+            userId: 'system',
+            action: event.event === 'subscription.activated' ? 'subscription.activated' : 'subscription.charged',
+            targetId: subscription.id,
           });
         }
         break;
@@ -72,19 +99,29 @@ export async function POST(req: NextRequest) {
       case 'subscription.halted':
       case 'subscription.cancelled': {
         const cancelledSub = event.payload.subscription.entity;
-        await db.update(agencies)
-          .set({ subscription_status: 'cancelled', dunning_status: 'halted' })
-          .where(eq(agencies.subscription_id, cancelledSub.id));
+        const [agency] = await db.select().from(agencies).where(eq(agencies.subscription_id, cancelledSub.id));
+        if (agency) {
+          await db.update(agencies).set({
+            plan: 'trial',
+            billing_status: 'cancelled',
+            subscription_status: 'cancelled',
+            cancelled_at: new Date(),
+          }).where(eq(agencies.id, agency.id));
+          
+          await logAudit({
+            agencyId: agency.id,
+            userId: 'system',
+            action: 'subscription.cancelled',
+            targetId: agency.id,
+            metadata: { reason: 'razorpay_event' }
+          });
+        }
         break;
       }
         
       case 'payment.failed': {
         // Dunning flow updates
-        // For simplicity, just set dunning_status to warning_1 or warning_2
-        // We'd probably need more complex logic but this establishes the schema.
         const failedPayment = event.payload.payment.entity;
-        // In a real implementation we'd check if it's related to a subscription
-        // For now, we capture it.
         break;
       }
     }

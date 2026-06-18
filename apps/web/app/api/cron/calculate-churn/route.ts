@@ -5,6 +5,22 @@ import { eq } from "drizzle-orm";
 import { env } from "@/lib/env";
 
 export async function GET(req: Request) {
+  /*
+   * NOTE ON CHURN SIGNALS:
+   * Currently, this computes a churn score based on 2 inputs:
+   * 1. Task Overdue Penalty
+   * 2. Inactivity Penalty (days since last task)
+   * 
+   * The following 8 signals are intentionally deferred / out-of-scope for this phase:
+   * - days_since_last_login
+   * - overdue_invoices_count
+   * - approval_response_time_trend
+   * - file_upload_frequency_drop
+   * - team_activity_drop
+   * - plan_downgrade_history
+   * - support_ticket_count (no support table currently)
+   * - feature_usage_breadth_drop
+   */
   try {
     const authHeader = req.headers.get("Authorization");
     if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {

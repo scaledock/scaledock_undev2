@@ -8,6 +8,7 @@ const nextConfig = {
   },
   experimental: {
     instrumentationHook: true,
+    serverComponentsExternalPackages: ['file-type'],
   },
   async headers() {
     const csp = [

@@ -3,6 +3,7 @@ import { appRouter } from '@/server/routers/_app';
 import { createContext } from '@/server/trpc';
 
 export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
 
 const handler = (req: Request) =>
   fetchRequestHandler({

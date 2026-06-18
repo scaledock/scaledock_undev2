@@ -9,34 +9,51 @@ export type AuditAction =
   | "auth.password_reset"
   | "auth.2fa_enabled"
   | "auth.2fa_disabled"
-  // user
+  // user / team
   | "user.invited"
   | "user.role_changed"
   | "user.removed"
+  | "user.created"
+  | "user.updated"
+  | "user.deleted"
   // client
   | "client.created"
   | "client.updated"
   | "client.deleted"
+  | "client.restored"
   | "client.exported"
   // project
   | "project.created"
+  | "project.updated"
   | "project.deleted"
+  // task
+  | "task.deleted"
   // approval
   | "approval.created"
+  | "approval.submitted"
   | "approval.approved"
   | "approval.rejected"
   // file
   | "file.uploaded"
+  | "file.shared"
   | "file.downloaded"
   | "file.deleted"
   // billing
   | "billing.subscribed"
   | "billing.cancelled"
   | "billing.coupon_redeemed"
-  // settings
+  | "payment.captured"
+  | "subscription.activated"
+  | "subscription.cancelled"
+  | "subscription.charged"
+  // settings & agency
   | "settings.branding_updated"
   | "settings.integration_connected"
   | "settings.byok_key_set"
+  | "agency.settings_updated"
+  | "agency.plan_changed"
+  | "ai.key_updated"
+  | "ai.key_deleted"
   // data
   | "data.exported"
   | "data.bulk_deleted"

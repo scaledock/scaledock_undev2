@@ -11,6 +11,7 @@ import { TRPCError } from "@trpc/server";
 import { generateSignedUrl, generateSignedUploadUrl, extractStoragePath, APPROVALS_BUCKET } from "../../lib/supabase/storage";
 import { createNotification } from "../services/notifications";
 import { env } from "@/lib/env";
+import { logAudit } from "../../lib/audit";
 
 export const approvalsRouter = router({
   // Get an upload URL that bypasses RLS
@@ -288,6 +289,14 @@ export const approvalsRouter = router({
         link: `/approvals/${newApproval.id}`
       });
 
+      await logAudit({
+        agencyId: ctx.user.agency_id,
+        userId: ctx.user.id,
+        action: 'approval.submitted',
+        targetId: newApproval.id,
+        targetName: newApproval.title,
+      });
+
       // Send email if it's immediately sent to client
       if (initialStatus === "Sent to Client") {
         /* tenant-bypass: implicitly scoped via relation */ /* tenant-bypass: implicitly scoped via relation */ const clientUsers = await db.select().from(users).where(eq(users.client_id, input.clientId));
@@ -442,6 +451,19 @@ export const approvalsRouter = router({
         description: `Changed approval status to ${input.status}`,
         link: `/approvals/${input.approvalId}`
       });
+
+      let auditAction: any = null;
+      if (input.status === 'Approved') auditAction = 'approval.approved';
+      if (input.status === 'Changes Requested' || input.status === 'Rejected') auditAction = 'approval.rejected';
+
+      if (auditAction) {
+        await logAudit({
+          agencyId: ctx.user.agency_id,
+          userId: ctx.user.id,
+          action: auditAction,
+          targetId: input.approvalId,
+        });
+      }
 
       if (appr.client_id) {
         if (['Pending Client Review', 'Sent to Client'].includes(input.status)) {

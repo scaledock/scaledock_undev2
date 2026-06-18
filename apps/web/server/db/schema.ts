@@ -35,6 +35,9 @@ id: uuid("id").primaryKey().defaultRandom(),
   updated_at: timestamp("updated_at").defaultNow(),
   dunning_status: text("dunning_status").default("none"),
   dunning_updated_at: timestamp("dunning_updated_at"),
+  gst_state_code: text("gst_state_code").notNull().default("27"),
+  billing_status: text("billing_status"),
+  cancelled_at: timestamp("cancelled_at"),
 });
 
 export const coupons = pgTable("coupons", {
@@ -697,6 +700,12 @@ id: uuid("id").primaryKey().defaultRandom(),
   subscription_id: text("subscription_id"),
   billing_reason: text("billing_reason"),
   hosted_invoice_url: text("hosted_invoice_url"),
+});
+
+export const invoice_sequences = pgTable("invoice_sequences", {
+  agency_id: uuid("agency_id").references(() => agencies.id, { onDelete: 'cascade' }).notNull(),
+  financial_year: text("financial_year").notNull(),
+  last_number: integer("last_number").notNull().default(0),
 });
 
 export const ai_insights = pgTable("ai_insights", {

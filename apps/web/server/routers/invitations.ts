@@ -7,6 +7,7 @@ import { TRPCError } from '@trpc/server';
 import { queueEmail } from '../../lib/email';
 import { env } from '@/lib/env';
 import { canAddResource, BILLING_ENABLED } from '../../lib/planLimits';
+import { logAudit } from '../../lib/audit';
 
 export const invitationsRouter = router({
   inviteClient: protectedProcedure
@@ -39,6 +40,15 @@ export const invitationsRouter = router({
         to: invite.email,
         subject: "You've been invited to ScaleDock",
         html,
+      });
+
+      await logAudit({
+        agencyId: ctx.agencyId,
+        userId: ctx.user!.id,
+        action: 'user.invited',
+        targetId: 'system',
+        targetName: invite.email,
+        metadata: { role: 'client' }
       });
 
       return invite;
@@ -130,6 +140,15 @@ export const invitationsRouter = router({
         target_user_id: ctx.user.id, // we don't have the target user id yet
         action: "invite_sent",
         changes_json: { email: input.email }
+      });
+
+      await logAudit({
+        agencyId: ctx.agencyId,
+        userId: ctx.user!.id,
+        action: 'user.invited',
+        targetId: 'system',
+        targetName: invite.email,
+        metadata: { role: invite.role }
       });
 
       return invite;

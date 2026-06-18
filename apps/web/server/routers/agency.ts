@@ -6,6 +6,7 @@ import { encrypt, decrypt, maskGST } from '../../lib/encryption';
 import { eq, desc } from 'drizzle-orm';
 
 import { generateSignedUrl, generateSignedUploadUrl, extractStoragePath, AGENCY_ASSETS_BUCKET } from '../../lib/supabase/storage';
+import { logAudit } from '../../lib/audit';
 
 export const agencyRouter = router({
   get: protectedProcedure.query(async ({ ctx }) => {
@@ -81,6 +82,13 @@ export const agencyRouter = router({
         .where(eq(agencies.id, ctx.agencyId))
         .returning();
       
+      await logAudit({
+        agencyId: ctx.agencyId,
+        userId: ctx.user!.id,
+        action: 'agency.settings_updated',
+        targetId: ctx.agencyId,
+      });
+
       return updatedAgency;
     }),
 
